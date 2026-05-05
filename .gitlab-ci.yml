@@ -1,0 +1,155 @@
+stages:
+  - tests
+
+default:
+  interruptible: true
+  retry: 1
+
+workflow:
+  rules:
+    - when: always
+
+variables:
+  GIT_DEPTH: "20"
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_DRIVER: overlay2
+  DOCKER_BUILDKIT: "1"
+
+  IMAGE_NAME: "$HARBOR_REGISTRY/$HARBOR_PROJECT/$CI_PROJECT_NAME"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+  FULL_IMAGE_NAME: "$IMAGE_NAME:$IMAGE_TAG"
+
+  TRIVY_NO_PROGRESS: "true"
+  TRIVY_CACHE_DIR: ".trivycache"
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+
+# -----------------------------------
+# TESTS
+# Параллельные проверки безопасности
+# -----------------------------------
+
+gitleaks:
+  stage: tests
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+  script:
+    - mkdir -p reports
+    - >
+      gitleaks detect
+      --source .
+      --report-format json
+      --report-path reports/gitleaks-report.json
+  artifacts:
+    when: always
+    paths:
+      - reports/gitleaks-report.json
+    expire_in: 1 week
+
+# trufflehog:
+#   stage: tests
+#   image:
+#     name: ghcr.io/trufflesecurity/trufflehog:latest
+#     entrypoint: [""]
+#   script:
+#     - mkdir -p reports
+#     - >
+#       trufflehog filesystem .
+#       --json
+#       > reports/trufflehog-report.json
+#     - |
+#       if [ -s reports/trufflehog-report.json ]; then
+#         echo "TruffleHog обнаружил потенциальные секреты"
+#         exit 1
+#       fi
+#   artifacts:
+#     when: always
+#     paths:
+#       - reports/trufflehog-report.json
+#     expire_in: 1 week
+#
+# hadolint:
+#   stage: tests
+#   image:
+#     name: hadolint/hadolint:latest-debian
+#     entrypoint: [""]
+#   script:
+#     - mkdir -p reports
+#     - hadolint Dockerfile > reports/hadolint-report.txt
+#   artifacts:
+#     when: always
+#     paths:
+#       - reports/hadolint-report.txt
+#     expire_in: 1 week
+#
+# trivy_fs:
+#   stage: tests
+#   image:
+#     name: aquasec/trivy:latest
+#     entrypoint: [""]
+#   cache:
+#     paths:
+#       - .trivycache/
+#   script:
+#     - mkdir -p reports
+#     - >
+#       trivy fs .
+#       --scanners vuln,secret,config
+#       --severity HIGH,CRITICAL
+#       --format json
+#       --output reports/trivy-fs-report.json
+#       --exit-code 1
+#   artifacts:
+#     when: always
+#     paths:
+#       - reports/trivy-fs-report.json
+#     expire_in: 1 week
+#
+# grype:
+#   stage: tests
+#   image:
+#     name: anchore/grype:latest
+#     entrypoint: [""]
+#   script:
+#     - mkdir -p reports
+#     - >
+#       grype dir:.
+#       -o json
+#       > reports/grype-report.json
+#     - |
+#       if grep -E '"severity":"(high|critical|High|Critical|HIGH|CRITICAL)"' reports/grype-report.json >/dev/null; then
+#         echo "Grype обнаружил HIGH/CRITICAL уязвимости"
+#         exit 1
+#       fi
+#   artifacts:
+#     when: always
+#     paths:
+#       - reports/grype-report.json
+#     expire_in: 1 week
+#
+# sonarqube:
+#   stage: tests
+#   image:
+#     name: maven:3.9.9-eclipse-temurin-17
+#   cache:
+#     paths:
+#       - .sonar/cache
+#       - .m2/repository
+#   variables:
+#     SONAR_HOST_URL: "$SONAR_HOST_URL"
+#     SONAR_TOKEN: "$SONAR_TOKEN"
+#   script:
+#     - mkdir -p reports
+#     - >
+#       mvn clean verify sonar:sonar
+#       -DskipTests
+#       -Dsonar.projectKey=$CI_PROJECT_PATH_SLUG
+#       -Dsonar.projectName=$CI_PROJECT_NAME
+#       -Dsonar.host.url=$SONAR_HOST_URL
+#       -Dsonar.token=$SONAR_TOKEN
+#     - echo "SonarQube scan completed" > reports/sonarqube-report.txt
+#   artifacts:
+#     when: always
+#     paths:
+#       - reports/sonarqube-report.txt
+#   expire_in: 1 week
