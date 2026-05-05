@@ -44,28 +44,28 @@ gitleaks:
     expire_in: 1 week
   allow_failure: false
 
-# trufflehog:
-#   stage: tests
-#   image:
-#     name: ghcr.io/trufflesecurity/trufflehog:latest
-#     entrypoint: [""]
-#   script:
-#     - mkdir -p reports
-#     - >
-#       trufflehog filesystem .
-#       --json
-#       > reports/trufflehog-report.json
-#     - |
-#       if [ -s reports/trufflehog-report.json ]; then
-#         echo "TruffleHog обнаружил потенциальные секреты"
-#         exit 1
-#       fi
-#   artifacts:
-#     when: always
-#     paths:
-#       - reports/trufflehog-report.json
-#     expire_in: 1 week
-#
+trufflehog:
+  stage: tests
+  image:
+    name: ghcr.io/trufflesecurity/trufflehog:latest
+    entrypoint: [""]
+  script:
+    - >
+      trufflehog filesystem . --exclude-paths=ignoretrufflehog
+      --json
+      > security-reports/trufflehog-report.json
+    - |
+      if [ -s security-reports/trufflehog-report.json ]; then
+        echo "TruffleHog обнаружил потенциальные секреты"
+        exit 1
+      fi
+  artifacts:
+    when: always
+    paths:
+      - security-reports/trufflehog-report.json
+    expire_in: 1 week
+  allow_failure: false
+
 # hadolint:
 #   stage: tests
 #   image:
