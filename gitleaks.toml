@@ -1,0 +1,5 @@
+[allowlist]
+  description = "Исключаем отчеты по безопасности"
+  paths = [
+    '''security-reports/'''
+  ]

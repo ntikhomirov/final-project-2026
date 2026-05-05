@@ -3,6 +3,8 @@ stages:
 
 default:
   interruptible: true
+  tags:
+    - docker
   retry: 1
 
 workflow:
@@ -34,17 +36,13 @@ gitleaks:
     name: zricethezav/gitleaks:latest
     entrypoint: [""]
   script:
-    - mkdir -p reports
-    - >
-      gitleaks detect
-      --source .
-      --report-format json
-      --report-path reports/gitleaks-report.json
+    - gitleaks detect --source=$CI_PROJECT_DIR --config=gitleaks.toml --report-path=$CI_PROJECT_DIR/security-reports/gitleaks-report.json --exit-code=1
   artifacts:
     when: always
     paths:
-      - reports/gitleaks-report.json
+      - security-reports/gitleaks-report.json
     expire_in: 1 week
+  allow_failure: false
 
 # trufflehog:
 #   stage: tests
