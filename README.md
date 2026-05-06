@@ -134,19 +134,29 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 │   ├── ingress.yaml
 │   ├── postgres-statefulset.yaml
 │   ├── postgres-service.yaml
-│   ├── networkpolicy-default-deny.yaml
-│   ├── networkpolicy-allow-ingress-to-petclinic.yaml
-│   ├── networkpolicy-allow-petclinic-to-postgres.yaml
-│   ├── networkpolicy-allow-dns.yaml
-│   ├── networkpolicy-allow-security-scan.yaml
+│   ├── networkpolicy.yaml
 │   ├── falco-rules.yaml
 │   ├── kyverno-policy.yaml
 │   ├── zap-job.yaml
 │   └── kube-bench-job.yaml
-└── reports/
-    ├── local/
-    ├── ci/
-    └── runtime/
+└── security-reports/
+    ├── dbench.log
+    ├── dockle-report.json
+    ├── gitleaks-report-devops.json
+    ├── gitleaks-report-project.json
+    ├── gitleaks-report.json
+    ├── hadolink-report-devops.json
+    ├── hadolink-report-project.json
+    ├── hadolint-report.txt
+    ├── sonarqube-issue.json
+    ├── sonarqube-issues.json
+    ├── sonarqube-quality-gate.json
+    ├── sonarqube-report.txt
+    ├── trivy-fs-report.json
+    ├── trufflehog-report-devops.json
+    ├── trufflehog-report-project.json
+    ├── trufflehog-report.json
+    └── tryvy-report.json
 ```
 
 ## 7. Требуемые переменные и доступы
@@ -172,7 +182,7 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 - репозиторий в GitLab с ролью `Reporter` или выше;
 - успешный GitLab pipeline с артефактами сканирований;
 - образ приложения в Harbor;
-- отчёты в `reports/`;
+- отчёты в `security-reports/`;
 - Kubernetes-манифесты в `k8s/`;
 - документ моделирования угроз в `SECURITY_DESIGN.md`.
 
