@@ -1,15 +1,194 @@
-# final project
-# SECURITY_DESIGN
+# Spring PetClinic DevSecOps Project
 
-## Схема развёртывания
+Краткий репозиторий-проект по контейнеризации, локальным проверкам безопасности, моделированию угроз, безопасному CI/CD и развёртыванию в Kubernetes.
 
-Ниже приведена упрощённая схема развёртывания приложения с компонентами Ingress, Web и DB.
-```mermaid
-flowchart TD
-    U[User / Client] --&gt; I[Ingress / Reverse Proxy]
-    I --&gt; W[Web Application]
-    W --&gt; D[(Database)]
+## Оглавление
 
-    A[Admin / Developer] --&gt; I
-    W --&gt; L[Logs / Monitoring]
-    I --&gt; L
+- [1. О проекте](#1-о-проекте)
+- [2. Инфраструктура](#2-инфраструктура)
+- [3. Состав артефактов](#3-состав-артефактов)
+- [4. Быстрый старт](#4-быстрый-старт)
+- [5. Подробная документация](#5-подробная-документация)
+- [6. Структура репозитория](#6-структура-репозитория)
+- [7. Требуемые переменные и доступы](#7-требуемые-переменные-и-доступы)
+- [8. Что проверять ревьюеру](#8-что-проверять-ревьюеру)
+
+## 1. О проекте
+
+В репозитории выполнены следующие задачи:
+
+- контейнеризация Spring PetClinic;
+- локальные security-проверки;
+- моделирование угроз;
+- безопасный GitLab CI/CD;
+- развёртывание в Kubernetes;
+- сетевая изоляция;
+- runtime-защита и аудит.
+
+Цель проекта — показать минимально полный DevSecOps-контур для Java/Spring-приложения с PostgreSQL.
+
+## 2. Инфраструктура
+
+Используемая инфраструктура:
+
+- **Jumpbox** — точка входа для SSH-доступа;
+- **Debian VM** — рабочая ВМ с Docker;
+- **Kali VM** — ВМ для тестирования безопасности;
+- **Kubernetes cluster** — контур развёртывания приложения;
+- **GitLab** — `https://devsecops.gitlab.yandexcloud.net`;
+- **SonarQube** — статический анализ кода;
+- **Harbor** — "https://harbor.devsecops.education-services.ru".
+
+## 3. Состав артефактов
+
+Основные артефакты проекта:
+
+- [`Dockerfile`](Dockerfile) — multi-stage сборка, запуск от non-root;
+- [`docker-compose.yml`](docker-compose.yaml) — локальный запуск приложения с PostgreSQL;
+- [`SECURITY_DESIGN.md`](SECURITY_DESIGN.md) — схема развёртывания и моделирование угроз;
+- [`.gitlab-ci.yml`](.gitlab-ci.yml) — безопасный CI/CD-пайплайн;
+- `k8s/` — Kubernetes-манифесты;
+- `security-reports/` — отчёты локальных и runtime-проверок;
+- `docs/` — подробная проектная документация.
+
+## 4. Быстрый старт
+
+### Локальный запуск
+
+```bash
+docker compose --env-file ../final-project/.env.example -f ../final-project/docker-compose.yaml up
+```
+
+Приложение доступно на порту `8088`.
+![img-3-2.png](img/img-3-2.png)
+### Запуск локальных security-проверок
+
+Подробные команды и примеры отчётов вынесены в документацию:
+
+- [Локальные проверки безопасности](docs/LOCAL_SECURITY_CHECKS.md)
+
+### CI/CD
+
+Пайплайн GitLab автоматически выполняет:
+
+- поиск секретов;
+- линтинг Dockerfile;
+- сканирование зависимостей и образов;
+- SonarQube-анализ;
+- сборку и публикацию образа в Harbor.
+
+Подробности:
+
+- [CI/CD и security checks](docs/CICD.md)
+
+### Kubernetes
+
+Манифесты развёртывания и security-настройки находятся в:
+
+- [Документация по Kubernetes](docs/KUBERNETES.md)
+
+## 5. Подробная документация
+
+### Основная документация
+
+- [Контейнеризация приложения](docs/CONTAINERIZATION.md)
+- [Локальные проверки безопасности](docs/LOCAL_SECURITY_CHECKS.md)
+- [Моделирование угроз](SECURITY_DESIGN.md)
+- [CI/CD-пайплайн](docs/CICD.md)
+- [Развёртывание в Kubernetes](docs/KUBERNETES.md)
+- [Сетевые политики](docs/NETWORK_POLICIES.md)
+- [Runtime-защита и аудит](docs/RUNTIME_SECURITY.md)
+
+### Отдельные артефакты
+
+- [Dockerfile](Dockerfile)
+- [docker-compose.yml](docker-compose.yml)
+- [GitLab CI](.gitlab-ci.yml)
+- [Kubernetes manifests](k8s/)
+- [Security reports](reports/)
+
+## 6. Структура репозитория
+
+```text
+.
+├── Dockerfile
+├── docker-compose.yml
+├── .gitlab-ci.yml
+├── SECURITY_DESIGN.md
+├── README.md
+├── .env.example
+├── docs/
+│   ├── CONTAINERIZATION.md
+│   ├── LOCAL_SECURITY_CHECKS.md
+│   ├── CICD.md
+│   ├── KUBERNETES.md
+│   ├── NETWORK_POLICIES.md
+│   └── RUNTIME_SECURITY.md
+├── k8s/
+│   ├── deployment.yaml
+│   ├── service.yaml
+│   ├── ingress.yaml
+│   ├── postgres-statefulset.yaml
+│   ├── postgres-service.yaml
+│   ├── networkpolicy-default-deny.yaml
+│   ├── networkpolicy-allow-ingress-to-petclinic.yaml
+│   ├── networkpolicy-allow-petclinic-to-postgres.yaml
+│   ├── networkpolicy-allow-dns.yaml
+│   ├── networkpolicy-allow-security-scan.yaml
+│   ├── falco-rules.yaml
+│   ├── kyverno-policy.yaml
+│   ├── zap-job.yaml
+│   └── kube-bench-job.yaml
+└── reports/
+    ├── local/
+    ├── ci/
+    └── runtime/
+```
+
+## 7. Требуемые переменные и доступы
+
+Для запуска пайплайна и публикации артефактов требуются переменные GitLab CI/CD:
+
+- `SONAR_HOST_URL`
+- `SONAR_TOKEN`
+- `HARBOR_REGISTRY`
+- `HARBOR_PROJECT`
+- `HARBOR_USERNAME`
+- `HARBOR_PASSWORD`
+- `DOCKER_REGISTRY`
+- `DOCKER_USERNAME`
+- `DOCKER_PASSWORD`
+
+Дополнительно могут использоваться переменные приложения и PostgreSQL через `.env` и Kubernetes Secrets.
+
+## 8. Что проверять ревьюеру
+
+Ревьюеру должны быть доступны:
+
+- репозиторий в GitLab с ролью `Reporter` или выше;
+- успешный GitLab pipeline с артефактами сканирований;
+- образ приложения в Harbor;
+- отчёты в `reports/`;
+- Kubernetes-манифесты в `k8s/`;
+- документ моделирования угроз в `SECURITY_DESIGN.md`.
+
+Ключевые точки проверки:
+
+- приложение контейнеризировано корректно;
+- Docker и Kubernetes настроены с базовыми security controls;
+- секреты не захардкожены;
+- CI/CD падает на критичных проблемах;
+- есть отчёты сканирований и runtime-проверок;
+- описаны угрозы и меры защиты.
+```
+
+Если хотите, я могу сразу подготовить ещё и набор детальных страниц:
+
+- `docs/CONTAINERIZATION.md`
+- `docs/LOCAL_SECURITY_CHECKS.md`
+- `docs/CICD.md`
+- `docs/KUBERNETES.md`
+- `docs/NETWORK_POLICIES.md`
+- `docs/RUNTIME_SECURITY.md`
+
+в едином стиле, чтобы README уже ссылался на готовые файлы.

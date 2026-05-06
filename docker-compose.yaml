@@ -2,10 +2,15 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    user: "999:999"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run/postgresql
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -14,6 +19,8 @@ services:
       timeout: 3s
       retries: 10
     networks: [petclinic]
+    expose:
+      - "5432"
     security_opt:
       - no-new-privileges:true
     mem_limit: 512m
@@ -25,7 +32,7 @@ services:
 #    build:
 #      context: .
 #      dockerfile: Dockerfile
-    image: final-project:0.0.1
+    image: harbor.devsecops.education-services.ru/myrepo_s1750256/final-project:7f9f567f
     depends_on:
       postgres:
         condition: service_healthy
@@ -35,7 +42,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASS: ${POSTGRES_PASSWORD}
     ports:
-      - "8088:8080"
+      - "127.0.0.1:8080:8080"
     read_only: true
     tmpfs:
       - /tmp:size=64M
