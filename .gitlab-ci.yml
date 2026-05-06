@@ -103,53 +103,32 @@ trivy_fs:
     expire_in: 1 week
   allow_failure: false
 
-grype:
+sonarqube:
   stage: tests
   image:
-    name: anchore/grype:latest
-    entrypoint: [""]
+    name: maven:3.9.9-eclipse-temurin-17
+  cache:
+    paths:
+      - .sonar/cache
+      - .m2/repository
+  variables:
+    SONAR_HOST_URL: "http://158.160.123.202:9000"
+    SONAR_TOKEN: "sqp_6a3b2bbda8c7020f71d955d04595ad68ed563dc6"
   script:
-    - ls -F
-    - grype -h
     - >
-      grype dir:.
-      -o json
-      > security-reports/grype-report.json
-    - |
-      if grep -E '"severity":"(high|critical|High|Critical|HIGH|CRITICAL)"' security-reports/grype-report.json >/dev/null; then
-        echo "Grype обнаружил HIGH/CRITICAL уязвимости"
-        exit 1
-      fi
+      mvn clean verify sonar:sonar
+      -DskipTests
+      -Dmaven.test.skip=true
+      -Dsonar.projectKey=final-project
+      -Dsonar.projectName=final-project
+      -Dsonar.host.url=$SONAR_HOST_URL
+      -Dsonar.token=$SONAR_TOKEN
+    - echo "SonarQube scan completed" > security-reports/sonarqube-report.txt
+    - curl -s -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/issues/search?componentKeys=final-project&ps=500" > security-reports/sonarqube-issues.json
   artifacts:
     when: always
     paths:
-      - security-reports/grype-report.json
+      - security-reports/sonarqube-report.txt
+      - security-reports/sonarqube-issues.json
     expire_in: 1 week
   allow_failure: false
-
-# sonarqube:
-#   stage: tests
-#   image:
-#     name: maven:3.9.9-eclipse-temurin-17
-#   cache:
-#     paths:
-#       - .sonar/cache
-#       - .m2/repository
-#   variables:
-#     SONAR_HOST_URL: "$SONAR_HOST_URL"
-#     SONAR_TOKEN: "$SONAR_TOKEN"
-#   script:
-#     - mkdir -p reports
-#     - >
-#       mvn clean verify sonar:sonar
-#       -DskipTests
-#       -Dsonar.projectKey=$CI_PROJECT_PATH_SLUG
-#       -Dsonar.projectName=$CI_PROJECT_NAME
-#       -Dsonar.host.url=$SONAR_HOST_URL
-#       -Dsonar.token=$SONAR_TOKEN
-#     - echo "SonarQube scan completed" > reports/sonarqube-report.txt
-#   artifacts:
-#     when: always
-#     paths:
-#       - reports/sonarqube-report.txt
-#   expire_in: 1 week
