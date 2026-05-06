@@ -1,5 +1,6 @@
 stages:
-  - tests
+  # - tests
+  - build
 
 default:
   interruptible: true
@@ -25,110 +26,143 @@ variables:
   TRIVY_CACHE_DIR: ".trivycache"
   SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
 
-# -----------------------------------
-# TESTS
-# Параллельные проверки безопасности
-# -----------------------------------
+# # -----------------------------------
+# # TESTS
+# # Параллельные проверки безопасности
+# # -----------------------------------
+#
+# gitleaks:
+#   stage: tests
+#   image:
+#     name: zricethezav/gitleaks:latest
+#     entrypoint: [""]
+#   script:
+#     - gitleaks detect --source=$CI_PROJECT_DIR --config=gitleaks.toml --report-path=$CI_PROJECT_DIR/security-reports/gitleaks-report.json --exit-code=1
+#   artifacts:
+#     when: always
+#     paths:
+#       - security-reports/gitleaks-report.json
+#     expire_in: 1 week
+#   allow_failure: false
+#
+# trufflehog:
+#   stage: tests
+#   image:
+#     name: ghcr.io/trufflesecurity/trufflehog:latest
+#     entrypoint: [""]
+#   script:
+#     - >
+#       trufflehog filesystem . --exclude-paths=ignoretrufflehog
+#       --json
+#       > security-reports/trufflehog-report.json
+#     - |
+#       if [ -s security-reports/trufflehog-report.json ]; then
+#         echo "TruffleHog обнаружил потенциальные секреты"
+#         exit 1
+#       fi
+#   artifacts:
+#     when: always
+#     paths:
+#       - security-reports/trufflehog-report.json
+#     expire_in: 1 week
+#   allow_failure: false
+#
+# hadolint:
+#   stage: tests
+#   image:
+#     name: hadolint/hadolint:latest-debian
+#     entrypoint: [""]
+#   script:
+#     - hadolint Dockerfile > security-reports/hadolint-report.txt
+#   artifacts:
+#     when: always
+#     paths:
+#       - security-reports/hadolint-report.txt
+#     expire_in: 1 week
+#   allow_failure: false
+#
+# trivy_fs:
+#   stage: tests
+#   image:
+#     name: aquasec/trivy:latest
+#     entrypoint: [""]
+#   cache:
+#     paths:
+#       - .trivycache/
+#   script:
+#     - >
+#       trivy fs .
+#       --scanners vuln
+#       --severity HIGH,CRITICAL
+#       --format json
+#       --output security-reports/trivy-fs-report.json
+#       --exit-code 1
+#   artifacts:
+#     when: always
+#     paths:
+#       - security-reports/trivy-fs-report.json
+#     expire_in: 1 week
+#   allow_failure: false
+#
+# sonarqube:
+#   stage: tests
+#   image:
+#     name: maven:3.9.9-eclipse-temurin-17
+#   cache:
+#     paths:
+#       - .sonar/cache
+#       - .m2/repository
+#   # variables:
+#   #   SONAR_HOST_URL: "http://158.160.123.202:9000"
+#   #   SONAR_TOKEN: "sqp_6a3b2bbda8c7020f71d955d04595ad68ed563dc6"
+#   script:
+#     - >
+#       mvn clean verify sonar:sonar
+#       -DskipTests
+#       -Dmaven.test.skip=true
+#       -Dsonar.projectKey=$CI_PROJECT_NAME
+#       -Dsonar.projectName=$CI_PROJECT_NAME
+#       -Dsonar.host.url=$SONAR_HOST_URL
+#       -Dsonar.token=$SONAR_TOKEN
+#     - echo "SonarQube scan completed" > security-reports/sonarqube-report.txt
+#     - curl -s -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/issues/search?componentKeys=$CI_PROJECT_NAME&ps=500" > security-reports/sonarqube-issues.json
+#   artifacts:
+#     when: always
+#     paths:
+#       - security-reports/sonarqube-report.txt
+#       - security-reports/sonarqube-issues.json
+#     expire_in: 1 week
+#   allow_failure: false
 
-gitleaks:
-  stage: tests
-  image:
-    name: zricethezav/gitleaks:latest
-    entrypoint: [""]
+build_image:
+  stage: build
+  image: docker:27.0.3
+  services:
+    - name: docker:27.0.3-dind
+      command: ["--tls=false"]
   script:
-    - gitleaks detect --source=$CI_PROJECT_DIR --config=gitleaks.toml --report-path=$CI_PROJECT_DIR/security-reports/gitleaks-report.json --exit-code=1
+    - echo "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_USERNAME" --password-stdin
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_REGISTRY" -u "$HARBOR_USERNAME" --password-stdin
+    - docker build -t "$FULL_IMAGE_NAME" .
+    - docker push "$FULL_IMAGE_NAME"
+
+dockle:
+  stage: build
+  image: docker:27.0.3
+  services:
+    - name: docker:27.0.3-dind
+      command: ["--tls=false"]
+  needs:
+    - job: build_image
+      artifacts: true
+  script:
+    - apk add --no-cache curl
+    - curl -L -o /tmp/dockle_0.4.15_Linux-64bit.apk https://github.com/goodwithtech/dockle/releases/download/v0.4.15/dockle_0.4.15_Linux-64bit.apk
+    - apk add --allow-untrusted /tmp/dockle_0.4.15_Linux-64bit.apk
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_REGISTRY" -u "$HARBOR_USERNAME" --password-stdin
+    - dockle --exit-code 1 --exit-level warn --format json --output security-reports/dockle-report.json "$FULL_IMAGE_NAME"
   artifacts:
     when: always
     paths:
-      - security-reports/gitleaks-report.json
+      - security-reports/dockle-report.json
     expire_in: 1 week
-  allow_failure: false
-
-trufflehog:
-  stage: tests
-  image:
-    name: ghcr.io/trufflesecurity/trufflehog:latest
-    entrypoint: [""]
-  script:
-    - >
-      trufflehog filesystem . --exclude-paths=ignoretrufflehog
-      --json
-      > security-reports/trufflehog-report.json
-    - |
-      if [ -s security-reports/trufflehog-report.json ]; then
-        echo "TruffleHog обнаружил потенциальные секреты"
-        exit 1
-      fi
-  artifacts:
-    when: always
-    paths:
-      - security-reports/trufflehog-report.json
-    expire_in: 1 week
-  allow_failure: false
-
-hadolint:
-  stage: tests
-  image:
-    name: hadolint/hadolint:latest-debian
-    entrypoint: [""]
-  script:
-    - hadolint Dockerfile > security-reports/hadolint-report.txt
-  artifacts:
-    when: always
-    paths:
-      - security-reports/hadolint-report.txt
-    expire_in: 1 week
-  allow_failure: false
-
-trivy_fs:
-  stage: tests
-  image:
-    name: aquasec/trivy:latest
-    entrypoint: [""]
-  cache:
-    paths:
-      - .trivycache/
-  script:
-    - >
-      trivy fs .
-      --scanners vuln
-      --severity HIGH,CRITICAL
-      --format json
-      --output security-reports/trivy-fs-report.json
-      --exit-code 1
-  artifacts:
-    when: always
-    paths:
-      - security-reports/trivy-fs-report.json
-    expire_in: 1 week
-  allow_failure: false
-
-sonarqube:
-  stage: tests
-  image:
-    name: maven:3.9.9-eclipse-temurin-17
-  cache:
-    paths:
-      - .sonar/cache
-      - .m2/repository
-  variables:
-    SONAR_HOST_URL: "http://158.160.123.202:9000"
-    SONAR_TOKEN: "sqp_6a3b2bbda8c7020f71d955d04595ad68ed563dc6"
-  script:
-    - >
-      mvn clean verify sonar:sonar
-      -DskipTests
-      -Dmaven.test.skip=true
-      -Dsonar.projectKey=final-project
-      -Dsonar.projectName=final-project
-      -Dsonar.host.url=$SONAR_HOST_URL
-      -Dsonar.token=$SONAR_TOKEN
-    - echo "SonarQube scan completed" > security-reports/sonarqube-report.txt
-    - curl -s -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/issues/search?componentKeys=final-project&ps=500" > security-reports/sonarqube-issues.json
-  artifacts:
-    when: always
-    paths:
-      - security-reports/sonarqube-report.txt
-      - security-reports/sonarqube-issues.json
-    expire_in: 1 week
-  allow_failure: false

@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests clean package
 
 # ---------- Runtime ----------
 # Образ nonroot, nonshell
-FROM dhi.io/eclipse-temurin:17-alpine3.23
+FROM dhi.io/eclipse-temurin:17.0-alpine3.22
 
 WORKDIR /app
 
