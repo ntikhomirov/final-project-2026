@@ -66,65 +66,67 @@ trufflehog:
     expire_in: 1 week
   allow_failure: false
 
-# hadolint:
-#   stage: tests
-#   image:
-#     name: hadolint/hadolint:latest-debian
-#     entrypoint: [""]
-#   script:
-#     - mkdir -p reports
-#     - hadolint Dockerfile > reports/hadolint-report.txt
-#   artifacts:
-#     when: always
-#     paths:
-#       - reports/hadolint-report.txt
-#     expire_in: 1 week
-#
-# trivy_fs:
-#   stage: tests
-#   image:
-#     name: aquasec/trivy:latest
-#     entrypoint: [""]
-#   cache:
-#     paths:
-#       - .trivycache/
-#   script:
-#     - mkdir -p reports
-#     - >
-#       trivy fs .
-#       --scanners vuln,secret,config
-#       --severity HIGH,CRITICAL
-#       --format json
-#       --output reports/trivy-fs-report.json
-#       --exit-code 1
-#   artifacts:
-#     when: always
-#     paths:
-#       - reports/trivy-fs-report.json
-#     expire_in: 1 week
-#
-# grype:
-#   stage: tests
-#   image:
-#     name: anchore/grype:latest
-#     entrypoint: [""]
-#   script:
-#     - mkdir -p reports
-#     - >
-#       grype dir:.
-#       -o json
-#       > reports/grype-report.json
-#     - |
-#       if grep -E '"severity":"(high|critical|High|Critical|HIGH|CRITICAL)"' reports/grype-report.json >/dev/null; then
-#         echo "Grype обнаружил HIGH/CRITICAL уязвимости"
-#         exit 1
-#       fi
-#   artifacts:
-#     when: always
-#     paths:
-#       - reports/grype-report.json
-#     expire_in: 1 week
-#
+hadolint:
+  stage: tests
+  image:
+    name: hadolint/hadolint:latest-debian
+    entrypoint: [""]
+  script:
+    - hadolint Dockerfile > security-reports/hadolint-report.txt
+  artifacts:
+    when: always
+    paths:
+      - security-reports/hadolint-report.txt
+    expire_in: 1 week
+  allow_failure: false
+
+trivy_fs:
+  stage: tests
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  cache:
+    paths:
+      - .trivycache/
+  script:
+    - >
+      trivy fs .
+      --scanners vuln
+      --severity HIGH,CRITICAL
+      --format json
+      --output security-reports/trivy-fs-report.json
+      --exit-code 1
+  artifacts:
+    when: always
+    paths:
+      - security-reports/trivy-fs-report.json
+    expire_in: 1 week
+  allow_failure: false
+
+grype:
+  stage: tests
+  image:
+    name: anchore/grype:latest
+    entrypoint: [""]
+  script:
+    - ls -F
+    - grype -h
+    - >
+      grype dir:.
+      -o json
+      > security-reports/grype-report.json
+    - |
+      if grep -E '"severity":"(high|critical|High|Critical|HIGH|CRITICAL)"' security-reports/grype-report.json >/dev/null; then
+        echo "Grype обнаружил HIGH/CRITICAL уязвимости"
+        exit 1
+      fi
+  artifacts:
+    when: always
+    paths:
+      - security-reports/grype-report.json
+    expire_in: 1 week
+  allow_failure: false
+
 # sonarqube:
 #   stage: tests
 #   image:
