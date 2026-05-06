@@ -1,0 +1,26 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-pod-security-default
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-security-context
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - default
+                - app
+      validate:
+        message: "Pods in namespace default must define runAsNonRoot=true, readOnlyRootFilesystem=true, allowPrivilegeEscalation=false"
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+                  readOnlyRootFilesystem: true
+                  allowPrivilegeEscalation: false
