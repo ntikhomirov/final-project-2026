@@ -16,7 +16,7 @@ spec:
         - name: harbor-registry-secret
       containers:
         - name: petclinic
-          image: harbor.devsecops.education-services.ru/myrepo_s1750256/final-project:docker pull harbor.devsecops.education-services.ru/myrepo_s1750256/final-project@sha256:be6eb6f67b3341b791e9b01a71c954be744958cba0b6dad7a89548662a2d570b
+          image: harbor.devsecops.education-services.ru/myrepo_s1750256/final-project@sha256:be6eb6f67b3341b791e9b01a71c954be744958cba0b6dad7a89548662a2d570b
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

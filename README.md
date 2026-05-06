@@ -88,7 +88,7 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 
 Манифесты развёртывания и security-настройки находятся в:
 
-- [Документация по Kubernetes](docs/KUBERNETES.md)
+- [Установка в Kubernetes](docs/KUBERNETES.md)
 
 ## 5. Подробная документация
 
