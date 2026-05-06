@@ -55,6 +55,7 @@ kubectl apply -f ./k8s/zap-job.yaml
 
 [Отчет - HTML](/security-reports/zap-report.json)
 
+# kube-bench
 [kube-bench-job.yaml](/k8s/kube-bench-job.yaml)
 ## Установка Kube-bench
 ```bash
