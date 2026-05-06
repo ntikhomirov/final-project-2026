@@ -1,0 +1,122 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-bench
+  namespace: security
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kube-bench-reports
+  namespace: security
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: security
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        job-name: kube-bench
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      serviceAccountName: kube-bench
+      automountServiceAccountToken: false
+      tolerations:
+        - effect: NoSchedule
+          operator: Exists
+      containers:
+        - name: kube-bench
+          image: aquasec/kube-bench:v0.11.2
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              kube-bench run --targets=master,node,etcd,policies \
+                --json > /reports/kube-bench.json;
+              kube-bench run --targets=master,node,etcd,policies \
+                | tee /reports/kube-bench.txt;
+              grep -E '^\[FAIL\]' /reports/kube-bench.txt > /reports/kube-bench-fail.txt || true;
+          volumeMounts:
+            - name: reports
+              mountPath: /reports
+            - name: var-lib-etcd
+              mountPath: /var/lib/etcd
+              readOnly: true
+            - name: var-lib-kubelet
+              mountPath: /var/lib/kubelet
+              readOnly: true
+            - name: var-lib-kube-scheduler
+              mountPath: /var/lib/kube-scheduler
+              readOnly: true
+            - name: var-lib-kube-controller-manager
+              mountPath: /var/lib/kube-controller-manager
+              readOnly: true
+            - name: etc-systemd
+              mountPath: /etc/systemd
+              readOnly: true
+            - name: lib-systemd
+              mountPath: /lib/systemd
+              readOnly: true
+            - name: srv-kubernetes
+              mountPath: /srv/kubernetes
+              readOnly: true
+            - name: etc-kubernetes
+              mountPath: /etc/kubernetes
+              readOnly: true
+            - name: usr-bin
+              mountPath: /usr/local/mount-from-host/bin
+              readOnly: true
+            - name: etc-cni-netd
+              mountPath: /etc/cni/net.d
+              readOnly: true
+            - name: opt-cni-bin
+              mountPath: /opt/cni/bin
+              readOnly: true
+      volumes:
+        - name: reports
+          persistentVolumeClaim:
+            claimName: kube-bench-reports
+        - hostPath:
+            path: /var/lib/etcd
+          name: var-lib-etcd
+        - hostPath:
+            path: /var/lib/kubelet
+          name: var-lib-kubelet
+        - hostPath:
+            path: /var/lib/kube-scheduler
+          name: var-lib-kube-scheduler
+        - hostPath:
+            path: /var/lib/kube-controller-manager
+          name: var-lib-kube-controller-manager
+        - hostPath:
+            path: /etc/systemd
+          name: etc-systemd
+        - hostPath:
+            path: /lib/systemd
+          name: lib-systemd
+        - hostPath:
+            path: /srv/kubernetes
+          name: srv-kubernetes
+        - hostPath:
+            path: /etc/kubernetes
+          name: etc-kubernetes
+        - hostPath:
+            path: /usr/bin
+          name: usr-bin
+        - hostPath:
+            path: /etc/cni/net.d
+          name: etc-cni-netd
+        - hostPath:
+            path: /opt/cni/bin
+          name: opt-cni-bin

@@ -1,0 +1,150 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security
+  labels:
+    name: security
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: zap-reports
+  namespace: security
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-zap-egress
+  namespace: security
+spec:
+  podSelector:
+    matchLabels:
+      security-scan: "true"
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+      - ipBlock:
+          cidr: 0.0.0.0/0 # Разрешить любой внешний IP (или укажите конкретные, если знаете)
+      ports:
+      - protocol: TCP
+        port: 443
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: app
+          podSelector:
+            matchLabels:
+              app: petclinic
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: zap-baseline
+  namespace: security
+  labels:
+    security-scan: "true"
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        job-name: zap-baseline
+        # label нужен для разрешающей ingress-политики в ns petclinic
+        security-scan: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: zap
+          image: ghcr.io/zaproxy/zaproxy:stable
+          imagePullPolicy: IfNotPresent
+          workingDir: /home/zap
+          env:
+            - name: HOME
+              value: /home/zap
+            - name: ZAP_JAVA_OPTS
+              value: >-
+                -Djava.net.preferIPv4Stack=true
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set +e
+              export HOME=/home/zap
+              mkdir -p /home/zap /zap/wrk /reports /tmp
+              /zap/zap-baseline.py \
+                -t http://petclinic.app.svc.cluster.local:8080 \
+                -z "-config connection.callhome.enabled=false -config connection.newsfeed.enabled=false -config autoupdate.checkOnStart=false -config autoupdate.autodownload=false" \
+                -J zap-report.json \
+                -r zap-report.html \
+                -m 2 -T 5
+              code=$?
+              cp /zap/wrk/zap-report.json /reports/ 2>/dev/null || true
+              cp /zap/wrk/zap-report.html /reports/ 2>/dev/null || true
+              # exit 0 if scan produced a report; ZAP uses non-zero for WARN/FAIL findings
+              [ -s /reports/zap-report.json ] && exit 0 || exit $code
+          volumeMounts:
+            - name: zap-work
+              mountPath: /zap/wrk
+            - name: reports
+              mountPath: /reports
+            - name: tmp
+              mountPath: /tmp
+            - name: home
+              mountPath: /home/zap
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: reports
+          persistentVolumeClaim:
+            claimName: zap-reports
+        - name: zap-work
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir: {}
+        - name: home
+          emptyDir: {}

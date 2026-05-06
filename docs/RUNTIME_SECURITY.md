@@ -25,3 +25,40 @@ kubectl logs -n falco -l app.kubernetes.io/name=falco --tail=100
 ![IMG](/img/img-5-2.png)
 
 # Kyverno
+[kyverno-policy.yaml](/k8s/kyverno-policy.yaml)
+## Установка
+```bash
+helm repo add kyverno https://kyverno.github.io/kyverno/
+helm repo update
+helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
+kubectl apply -f k8s/kyverno-policy.yaml
+```
+
+Проверка:
+```bash
+kubectl run bad-pod --image=nginx
+```
+
+![IMG](/img/img-5-3.png)
+
+
+# ZAP
+[zap-job.yaml](k8s/zap-job.yaml)
+## Установка ZAP
+```bash
+kubectl apply -f ./k8s/zap-job.yaml
+```
+
+![IMG](/img/img-5-4.png)
+
+[Отчет - JSON](/security-reports/zap-report.json)
+
+[Отчет - HTML](/security-reports/zap-report.json)
+
+[kube-bench-job.yaml](/k8s/kube-bench-job.yaml)
+## Установка Kube-bench
+```bash
+kubectl apply -f k8s/kube-bench-job.yaml
+```
+
+[LOGS](/security-reports/kube-bench.txt)

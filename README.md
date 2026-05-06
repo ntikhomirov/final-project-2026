@@ -95,7 +95,6 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 
 ### Основная документация
 
-- [Контейнеризация приложения](docs/CONTAINERIZATION.md)
 - [Локальные проверки безопасности](docs/LOCAL_SECURITY_CHECKS.md)
 - [Моделирование угроз](SECURITY_DESIGN.md)
 - [CI/CD-пайплайн](docs/CICD.md)
@@ -129,13 +128,15 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 │   ├── NETWORK_POLICIES.md
 │   └── RUNTIME_SECURITY.md
 ├── k8s/
+│   ├── app-secret.yaml
 │   ├── deployment.yaml
-│   ├── service.yaml
+│   ├── falco-rules.yaml
+│   ├── falco-values.yaml
 │   ├── ingress.yaml
+│   ├── service.yaml
 │   ├── postgres-statefulset.yaml
 │   ├── postgres-service.yaml
 │   ├── networkpolicy.yaml
-│   ├── falco-rules.yaml
 │   ├── kyverno-policy.yaml
 │   ├── zap-job.yaml
 │   └── kube-bench-job.yaml
