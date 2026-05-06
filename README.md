@@ -82,13 +82,14 @@ docker compose --env-file ../final-project/.env.example -f ../final-project/dock
 
 Подробности:
 
-- [CI/CD и security checks](docs/CICD.md)
+- [CI/CD и security checks](/docs/CICD.md)
 
 ### Kubernetes
 
 Манифесты развёртывания и security-настройки находятся в:
 
-- [Установка в Kubernetes](docs/KUBERNETES.md)
+- [Установка в Kubernetes](/docs/KUBERNETES.md)
+- [Сетевые политики](/docs/NETWORK_POLICIES.md)
 
 ## 5. Подробная документация
 
